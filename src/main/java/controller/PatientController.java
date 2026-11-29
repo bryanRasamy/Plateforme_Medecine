@@ -6,7 +6,10 @@ import main.java.modele.*;
 import main.java.service.*;
 import main.java.config.*;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 public class PatientController {
@@ -138,6 +141,26 @@ public class PatientController {
     }
 
     @Auth(roles = {"medecin"})
+    @UrlMapping(url = "/patient/fiche/{id}",method = "get")
+    public ModelAndView afficherFiche(@PathVariable(nom = "id") int id){
+        ModelAndView modelAndView = new ModelAndView();
+        modelAndView.setView("/patient/fiche");
+
+        try {
+            Patient patient = patientService.getById(id);
+
+            String urlQrcode = Config.get("url.cdn")+"/patient/"+id+"/qrcode/"+id+"-qrcode.png";
+
+            modelAndView.addObject("patient",patient);
+            modelAndView.addObject("urlQrcode",urlQrcode);
+        } catch (Exception e) {
+            modelAndView.addObject("erreur",e.getMessage());
+        }
+
+        return modelAndView;
+    }
+
+    @Auth(roles = {"medecin"})
     @UrlMapping(url="/patient/supprimer",method="post")
     public String supprimer(int id){
         try {
@@ -148,4 +171,38 @@ public class PatientController {
 
         return "redirect:/patient/liste";
     }
+
+    @WebAPI
+    @UrlMapping(url="/api/patients",method="get")
+    public List<Map<String,Object>> getAll(){
+        List<Map<String,Object>> resultats = new ArrayList<>();
+
+        try {
+            List<Patient> patients = patientService.getAllPatient();
+
+            for (Patient patient : patients){
+                Map<String, Object> mapPatient = new HashMap<>();
+                mapPatient.put("id",patient.getId());
+                mapPatient.put("matricule",patient.getMatricule());
+                mapPatient.put("cin",patient.getCin());
+                mapPatient.put("nom",patient.getNom());
+                mapPatient.put("prenom", patient.getPrenom());
+                mapPatient.put("dateNaissance", patient.getDateNaissance());
+
+
+                resultats.add(mapPatient);
+            }
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+            String erreur = "Oups, un probleme est survenue pour l'api /patient";
+
+            Map<String, Object> message = new HashMap<>();
+            message.put("erreur",erreur);
+
+            resultats.add(message);
+        }
+
+        return resultats;
+    }
+
 }
