@@ -23,6 +23,7 @@
         <th>Date de naissance</th>
         <th></th>
         <th></th>
+        <th></th>
     </tr>
     <%
         List<Patient> listePatients= (List<Patient>) request.getAttribute("listePatients");
@@ -35,6 +36,9 @@
         <td><%= lp.getNom() %></td>
         <td><%= lp.getPrenom() %></td>
         <td><%= lp.getDateNaissance() %></td>
+        <td>
+            <a href="/Plateforme_Medecine/patient/fiche/<%= lp.getId() %>">Fiche</a>
+        </td>
         <td>
             <a href="/Plateforme_Medecine/patient/modifier?id=<%= lp.getId() %>">Modifier</a>
         </td>
