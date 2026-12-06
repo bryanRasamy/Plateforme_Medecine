@@ -2,43 +2,40 @@ import os
 import shutil
 import qrcode
 import requests
+import pika
 from variable import URL_API, URL_APPLI, CHEMIN_CDN
 
-reponse = requests.get(URL_API+"/api/patients")
+conn = pika.BlockingConnection(pika.ConnectionParameters("localhost"))
+ch = conn.channel()
+ch.queue_declare(queue="qrcode_id", durable=True)
 
-if reponse.status_code == 200:
-    donnees = reponse.json()
+def creerQrcode(ch, method, properties, body):
+    reponse = requests.get(URL_API+"/api/patients/"+body.decode())
 
-    for p in donnees:
-        if "erreur" in p:
-            print("Erreur de l'api :", p["erreur"])
+    if reponse.status_code == 200:
+        donnee = reponse.json()
+
+        if "erreur" in donnee:
+            print("Erreur de l'api :", donnee["erreur"])
             exit(1)
 
-    # Generation des qrcodes manquants
-    for p in donnees:
-        dossier = CHEMIN_CDN+"/patient/"+str(p["id"])+"/qrcode"
-        fichier = dossier+"/"+str(p["id"])+"-qrcode.png"
+        # Generation du qrcode
+        dossier = CHEMIN_CDN+"/patient/"+str(donnee["id"])+"/qrcode"
+        fichier = dossier+"/"+str(donnee["id"])+"-qrcode.png"
 
         if os.path.exists(fichier):
-            print("Deja existant :", p["nom"], p["prenom"])
-            continue
+            print("Deja existant :", donnee["nom"], donnee["prenom"])
+            exit(1)
 
         os.makedirs(dossier, exist_ok=True)
 
-        img = qrcode.make(URL_APPLI+"/patient/"+str(p["id"]))
+        img = qrcode.make(URL_APPLI+"/patient/"+str(donnee["id"]))
         img.save(fichier)
-        print("Genere :", p["nom"], p["prenom"])
+        print("Genere :", donnee["nom"], donnee["prenom"])
+    else:
+        print("Erreur :", reponse.status_code)
 
-    # Suppression des dossiers des patients qui ne sont plus dans l'api
-    id_patients = [str(p["id"]) for p in donnees]
-    dossier_patients = CHEMIN_CDN+"/patient"
+    ch.basic_ack(delivery_tag=method.delivery_tag)
 
-    if os.path.exists(dossier_patients):
-        for nom_dossier in os.listdir(dossier_patients):
-            chemin = dossier_patients+"/"+nom_dossier
-
-            if nom_dossier not in id_patients:
-                shutil.rmtree(chemin)
-                print("Supprime : patient", nom_dossier)
-else:
-    print("Erreur :", reponse.status_code)
+ch.basic_consume(queue="qrcode_id", on_message_callback=creerQrcode)
+ch.start_consuming()

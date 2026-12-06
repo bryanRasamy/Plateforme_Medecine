@@ -75,6 +75,7 @@ public class PatientController {
             }
 
             patientService.save(patient);
+            utilitaire.creerQrcode("qrcode_id", patient.getId());
 
             return "redirect:/patient/liste";
 
@@ -203,6 +204,34 @@ public class PatientController {
         }
 
         return resultats;
+    }
+
+    @WebAPI
+    @UrlMapping(url="/api/patients/{id}",method="get")
+    public Map<String,Object> getPatient(@PathVariable(nom = "id") int id){
+        Map<String,Object> resultat = new HashMap<>();
+
+        try {
+            Patient patient = patientService.getById(id);
+
+            resultat.put("id",patient.getId());
+            resultat.put("matricule",patient.getMatricule());
+            resultat.put("cin",patient.getCin());
+            resultat.put("nom",patient.getNom());
+            resultat.put("prenom", patient.getPrenom());
+            resultat.put("dateNaissance", patient.getDateNaissance());
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+            String erreur = "Oups, un probleme est survenue pour l'api /patients/"+id;
+
+            Map<String, Object> message = new HashMap<>();
+            message.put("erreur",erreur);
+
+            return message;
+        }
+
+        return resultat;
     }
 
 }
